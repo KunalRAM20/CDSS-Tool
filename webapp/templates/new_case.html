@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Case Lookup — Epilepsy CDSS{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <div class="hero-badge-pill">
+      <span class="status-dot-pulse"></span>
+      <span>Registry Lookup &bull; Search</span>
+    </div>
+    <h1 class="page-title">Registered Case Lookup</h1>
+    <p class="page-subtitle">
+      Search for existing registered patients in the database. To ingest a new biosignal file, use <a href="{{ url_for('register_patient') }}" style="color: var(--accent-sky-text); font-weight: 600;">Ingest &amp; Analyze</a>.
+    </p>
+  </div>
+</div>
+
+<div class="bento-card" style="max-width: 600px; margin-bottom: 32px;">
+  <h3 style="margin: 0 0 14px 0; font-size: 15px; color: var(--text-primary);">Find Patient in Registry</h3>
+  <form method="post" class="form">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    <div class="form-group">
+      <label for="input-patient-name">Registered Patient Name</label>
+      <input type="text" id="input-patient-name" name="patient_name" value="{{ searched_name }}"
+             list="registered-patient-names" required autocomplete="off"
+             placeholder="Enter the exact registered patient name">
+      <datalist id="registered-patient-names">
+        {% for patient in patients %}
+          <option value="{{ patient.name }}">Patient #{{ patient.id }}</option>
+        {% endfor %}
+      </datalist>
+    </div>
+    <div style="margin-top: 8px;">
+      <button class="btn primary lg" type="submit">Analyze and Create Report &rarr;</button>
+    </div>
+  </form>
+</div>
+
+{% if matches|length > 1 %}
+  <div class="section-title">Select Matching Patient</div>
+  <div class="table-card" style="margin-bottom: 32px;">
+    <div class="table-wrapper">
+      <table class="report-table">
+        <thead>
+          <tr>
+            <th>Patient ID</th>
+            <th>Name</th>
+            <th>EEG Source</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for patient in matches %}
+          <tr>
+            <td><span class="tag-chip">#{{ patient.id }}</span></td>
+            <td><strong style="color: var(--text-primary);">{{ patient.name }}</strong></td>
+            <td>{{ patient.eeg_source }}</td>
+            <td>
+              <form method="post" style="margin: 0;">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="patient_name" value="{{ patient.name }}">
+                <input type="hidden" name="patient_id" value="{{ patient.id }}">
+                <button class="btn sm primary" type="submit">Analyze This Patient</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
+
+<div class="row-actions">
+  <a class="btn primary" href="{{ url_for('register_patient') }}">Upload New Case</a>
+  <a class="btn" href="{{ url_for('patients') }}">View Patient Directory</a>
+</div>
+
+{% endblock %}

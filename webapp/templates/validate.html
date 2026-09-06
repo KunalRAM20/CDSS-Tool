@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Doctor Validation — Report #{{ b.report_id }} — Epilepsy CDSS{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <div class="hero-badge-pill">
+      <span class="status-dot-pulse"></span>
+      <span>Clinician Sign-Off</span>
+    </div>
+    <h1 class="page-title">Physician Validation &amp; Sign-Off</h1>
+  </div>
+</div>
+
+<!-- Patient Summary Strip -->
+<div class="bento-card" style="padding: 12px 16px; margin-bottom: 18px;">
+  <div style="display: flex; gap: 20px; align-items: center; flex-wrap: wrap; font-size: 13px;">
+    <div><span class="caption">Patient:</span> <strong style="color: var(--text-primary); margin-left: 4px;">{{ b.name }}</strong></div>
+    <div><span class="caption">Risk Score:</span> <strong style="font-family: var(--font-mono); color: var(--text-primary); margin-left: 4px;">{{ '%.1f'|format(b.seizure_prob*100) }}%</strong></div>
+    <div>
+      <span class="caption">Evidence:</span>
+      {% set s_lvl = b.severity_level|int if b.severity_level else 1 %}
+      <span class="badge badge-level-{{ s_lvl }}" style="margin-left: 4px;">Level {{ b.severity_level }} — {{ b.severity_label }}</span>
+    </div>
+  </div>
+</div>
+
+<!-- Validation Form -->
+<div class="bento-card" style="margin-bottom: 30px;">
+  <form method="post" class="form" id="validation-form">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+
+    <div class="form-group">
+      <label for="input-doctor">Doctor Name <span style="color: #dc2626;">*</span></label>
+      <input type="text" id="input-doctor" name="doctor_name" placeholder="e.g. Dr. Sharma, MD" value="{{ validation.doctor_name if validation else '' }}" required oninput="validateDoctorInput()" onkeyup="validateDoctorInput()" onchange="validateDoctorInput()">
+    </div>
+
+    <div class="form-group">
+      <label for="input-content">Report Findings (Editable)</label>
+      <textarea id="input-content" name="content" rows="8" style="font-family: var(--font-mono); font-size: 12px; line-height: 1.5;">{{ b.content }}</textarea>
+    </div>
+
+    <div class="form-group">
+      <label for="input-notes">Doctor Notes &amp; Rationale</label>
+      <textarea id="input-notes" name="notes" rows="2" placeholder="Clinical notes, treatment plans, or observations...">{{ validation.notes if validation else '' }}</textarea>
+    </div>
+
+    <div class="row-actions" style="margin-top: 10px; flex-wrap: wrap;">
+      <button class="btn success doctor-action-btn" id="btn-approve" type="submit" name="decision" value="approve" disabled>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        Approve &amp; Sign Off
+      </button>
+      <button class="btn warning-btn doctor-action-btn" id="btn-modify" type="submit" name="decision" value="modify" disabled>
+        Modify &amp; Sign Off
+      </button>
+      <button class="btn danger doctor-action-btn" id="btn-reject" type="submit" name="decision" value="reject" disabled>
+        Reject
+      </button>
+      <a class="btn" href="{{ url_for('report', report_id=b.report_id) }}">Cancel</a>
+    </div>
+  </form>
+</div>
+
+<script>
+function validateDoctorInput() {
+  var docInput = document.getElementById("input-doctor");
+  var btns = document.querySelectorAll(".doctor-action-btn");
+  if (!docInput) return;
+  var hasName = docInput.value.trim().length > 0;
+  btns.forEach(function(btn) {
+    btn.disabled = !hasName;
+  });
+}
+document.addEventListener("DOMContentLoaded", validateDoctorInput);
+</script>
+
+{% endblock %}

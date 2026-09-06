@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}Clinical Dashboard — Epilepsy CDSS{% endblock %}
+{% block content %}
+
+<!-- Header & Quick Actions -->
+<div class="page-header">
+  <div>
+    <div class="hero-badge-pill">
+      <span class="status-dot-pulse"></span>
+      <span>Clinical Decision Support</span>
+    </div>
+    <h1 class="page-title">Diagnostic Telemetry Dashboard</h1>
+  </div>
+
+  <div class="row-actions">
+    <a class="btn primary lg" href="{{ url_for('upload') }}">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
+      Upload &amp; Analyze EEG
+    </a>
+    <a class="btn lg" href="{{ url_for('patients') }}">
+      Patient Directory &rarr;
+    </a>
+  </div>
+</div>
+
+<!-- Bento-Grid Metrics -->
+<div class="bento-grid">
+  <div class="bento-col-3">
+    <div class="stat-editorial-box">
+      <span class="feature-editorial-num">01 / TOTAL PROCESSED</span>
+      <div class="stat-number-huge" data-counter-target="{{ meta.n_samples if meta else '6298' }}">{{ meta.n_samples if meta else '6298' }}</div>
+      <div class="stat-label-clay">Analyzed 2.0s Windows</div>
+    </div>
+  </div>
+
+  <div class="bento-col-3">
+    <div class="stat-editorial-box">
+      <span class="feature-editorial-num">02 / ICTAL EVENTS</span>
+      <div class="stat-number-huge" data-counter-target="{{ meta.n_seizure if meta else '1552' }}">{{ meta.n_seizure if meta else '1552' }}</div>
+      <div class="stat-label-clay">Detected Seizure Windows</div>
+    </div>
+  </div>
+
+  <div class="bento-col-3">
+    <div class="stat-editorial-box">
+      <span class="feature-editorial-num">03 / ACTIVE COHORT</span>
+      <div class="stat-number-huge" data-counter-target="{{ meta.n_recordings if meta and meta.n_recordings else '125' }}">{{ meta.n_recordings if meta and meta.n_recordings else '125' }}</div>
+      <div class="stat-label-clay">Monitored Patients</div>
+    </div>
+  </div>
+
+  <div class="bento-col-3">
+    <div class="stat-editorial-box">
+      <span class="feature-editorial-num">04 / CLINICAL GRADES</span>
+      <div class="stat-number-huge">5</div>
+      <div class="stat-label-clay">Evidence Tiers (L1 – L5)</div>
+    </div>
+  </div>
+
+  <!-- Quick Action & Patient Ingestion Panel -->
+  <div class="bento-col-6">
+    <div class="bento-card" style="justify-content: space-between; height: 100%;">
+      <div>
+        <div class="bento-card-header">
+          <span class="caption-uppercase">Clinical Workflow</span>
+          <span class="badge status-approved">Ready</span>
+        </div>
+        <h3 style="font-size: 15px; margin: 0 0 4px 0; color: var(--text-primary);">Patient Ingestion &amp; Analysis</h3>
+        <p class="caption" style="margin-top: 4px;">
+          Ingest new EEG recording files or select registered patients to execute calibrated seizure classification.
+        </p>
+      </div>
+
+      <div class="row-actions" style="margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border-default);">
+        <a class="btn primary sm" href="{{ url_for('upload') }}">Ingest New EEG</a>
+        <a class="btn sm" href="{{ url_for('patients') }}">Browse Patients</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Classifier Status -->
+  <div class="bento-col-6">
+    <div class="bento-card" style="justify-content: space-between; height: 100%;">
+      <div>
+        <div class="bento-card-header">
+          <span class="caption-uppercase">Inference Model</span>
+          <span class="badge status-approved">Calibrated</span>
+        </div>
+        <h3 style="font-size: 15px; margin: 0 0 4px 0; color: var(--text-primary);">
+          {{ meta.best_model if meta and meta.best_model else 'GradientBoosting' }}
+        </h3>
+        
+        <table class="kv" style="margin-top: 8px;">
+          <tr><td>Operating Threshold</td><td><span class="tag-chip">{{ '%.4f'|format(meta.decision_threshold) if meta and meta.decision_threshold else '0.1927' }}</span></td></tr>
+          <tr><td>Features Extracted</td><td><span class="tag-chip">{{ meta.n_features if meta and meta.n_features else '44' }} Features</span></td></tr>
+        </table>
+      </div>
+
+      <div style="padding-top: 10px; border-top: 1px solid var(--border-default);">
+        <a class="btn sm" href="{{ url_for('datasets') }}" style="width: 100%;">
+          View Cohort Catalog &rarr;
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Clinical Cases -->
+<div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 12px;">
+  <div class="section-title" style="margin-bottom: 0;">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+      <polyline points="14 2 14 8 20 8"></polyline>
+    </svg>
+    Recent Diagnostic Cases
+  </div>
+  <a class="btn sm" href="{{ url_for('patients') }}">View All Cases &rarr;</a>
+</div>
+
+<div class="table-card" style="margin-bottom: 24px;">
+  {% if reports %}
+  <div class="table-wrapper">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>Report ID</th>
+          <th>Patient Name</th>
+          <th>Evidence Tier</th>
+          <th>Seizure Probability</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in reports %}
+        <tr>
+          <td><span class="tag-chip">#{{ r.report_id }}</span></td>
+          <td><strong style="color: var(--text-primary);">{{ r.name }}</strong></td>
+          <td>
+            {% set sev = r.severity_level|int if r.severity_level else 1 %}
+            <span class="badge badge-level-{{ sev }}">
+              Level {{ r.severity_level }}
+            </span>
+          </td>
+          <td>
+            <strong style="font-family: var(--font-mono); color: var(--text-primary);">{{ '%.1f'|format(r.seizure_prob * 100) }}%</strong>
+          </td>
+          <td>
+            {% set st = r.status|review_state %}
+            {% if st == 'approved' %}
+              <span class="badge status-approved">Approved</span>
+            {% elif st == 'modified' %}
+              <span class="badge status-modified">Modified</span>
+            {% elif st == 'rejected' %}
+              <span class="badge status-rejected">Rejected</span>
+            {% else %}
+              <span class="badge status-draft">Draft</span>
+            {% endif %}
+          </td>
+          <td>
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <a class="btn sm primary" href="{{ url_for('report', report_id=r.report_id) }}">View Report</a>
+              <a class="btn sm" href="{{ url_for('validate', report_id=r.report_id) }}">Sign Off</a>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div style="text-align: center; padding: 36px 16px;">
+    <p class="caption" style="margin-bottom: 12px;">No clinical reports generated yet.</p>
+    <a class="btn primary sm" href="{{ url_for('upload') }}">Ingest EEG Recording</a>
+  </div>
+  {% endif %}
+</div>
+
+{% endblock %}

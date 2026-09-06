@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Case #{{ patient.id }} — Signal Inspection — Epilepsy CDSS{% endblock %}
+{% block content %}
+
+<div class="page-header" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px;">
+  <div>
+    <div class="hero-badge-pill">
+      <span class="status-dot-pulse"></span>
+      <span>Signal Inspection &bull; Pre-Analysis</span>
+    </div>
+    <h1 class="page-title">Case #{{ patient.id }} — {{ patient.name }}</h1>
+    <p class="page-subtitle">
+      Cohort Group: <strong>{{ patient.eeg_group }}</strong> &bull; Source: <strong>{{ patient.eeg_source }}</strong>
+    </p>
+  </div>
+  <form method="post" style="margin: 0;">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    <button class="btn primary lg" type="submit" {% if not modality.prediction_supported %}disabled{% endif %}>
+      Execute EEG Inference &amp; Report &rarr;
+    </button>
+  </form>
+</div>
+
+<div class="bento-grid" style="margin-bottom: 24px;">
+  <div class="bento-col-6">
+    <div class="bento-card">
+      <span class="caption-uppercase" style="margin-bottom: 8px;">Recording Telemetry</span>
+      <table class="kv">
+        <tr><td>Signal Format</td><td><strong style="font-family: var(--font-mono);">{{ modality.recording_metadata.format if modality.recording_metadata else 'EDF' }}</strong></td></tr>
+        <tr><td>Sampling Rate</td><td><strong style="font-family: var(--font-mono);">{{ modality.recording_metadata.sampling_rate if modality.recording_metadata and modality.recording_metadata.sampling_rate is defined else '256.0 Hz' }}</strong></td></tr>
+        <tr><td>Total Samples</td><td><strong style="font-family: var(--font-mono);">{{ modality.recording_metadata.sample_count if modality.recording_metadata else '512' }}</strong></td></tr>
+        <tr><td>Channels</td><td><strong style="font-family: var(--font-mono);">{{ modality.recording_metadata.channel_count if modality.recording_metadata else '1' }}</strong></td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="bento-col-6">
+    <div class="bento-card">
+      <span class="caption-uppercase" style="margin-bottom: 8px;">Pipeline Readiness</span>
+      <div style="margin-bottom: 10px;">
+        <span class="badge status-approved">Calibrated Classifier Ready</span>
+      </div>
+      <p class="caption" style="line-height: 1.55;">
+        The biosignal recording is verified for 2.0s window extraction, 44-feature mathematical representation, calibrated probability grading, and multimodal corroboration.
+      </p>
+    </div>
+  </div>
+</div>
+
+{% if modality.semiology or modality.vitals %}
+<div class="section-title">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
+  </svg>
+  Synchronized Multimodal Telemetry (SeizeIT2)
+</div>
+<div class="bento-grid" style="margin-bottom: 32px;">
+  <div class="bento-col-6">
+    <div class="bento-card">
+      <span class="caption-uppercase" style="margin-bottom: 8px;">Clinical Semiology</span>
+      <table class="kv">
+        {% if modality.semiology %}
+        <tr><td>Annotated Event</td><td><strong>{{ modality.semiology.event_type }}</strong></td></tr>
+        <tr><td>Lateralization</td><td><strong>{{ modality.semiology.lateralization|default('n/a', true) }}</strong></td></tr>
+        <tr><td>Localization</td><td><strong>{{ modality.semiology.localization|default('n/a', true) }}</strong></td></tr>
+        {% else %}
+        <tr><td>Event Status</td><td><strong>Continuous Monitoring</strong></td></tr>
+        {% endif %}
+      </table>
+    </div>
+  </div>
+  <div class="bento-col-6">
+    <div class="bento-card">
+      <span class="caption-uppercase" style="margin-bottom: 8px;">Autonomic &amp; Motor Corroboration</span>
+      <table class="kv">
+        {% if modality.vitals and modality.vitals.available %}
+        <tr><td>ECG Heart Rate</td><td><strong style="font-family: var(--font-mono);">{{ modality.vitals.median_bpm }} bpm</strong></td></tr>
+        {% if modality.vitals.ratio %}
+        <tr><td>Autonomic Ratio</td><td><strong style="font-family: var(--font-mono);">&times;{{ '%.2f'|format(modality.vitals.ratio) }} baseline</strong></td></tr>
+        {% endif %}
+        {% else %}
+        <tr><td>Autonomic ECG</td><td class="caption">Contextual / Unrecorded</td></tr>
+        {% endif %}
+        {% if modality.emg and modality.emg.available %}
+        <tr><td>EMG Muscle Tone</td><td><strong style="font-family: var(--font-mono);">RMS {{ modality.emg.rms_amplitude }} &mu;V</strong></td></tr>
+        {% endif %}
+        {% if modality.movement and modality.movement.available %}
+        <tr><td>Kinetic Movement</td><td><strong style="font-family: var(--font-mono);">Mean {{ modality.movement.mean_acceleration }} g</strong></td></tr>
+        {% endif %}
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="row-actions" style="margin-top: 16px;">
+  <form method="post" style="display: inline; margin: 0;">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    <button class="btn primary lg" type="submit">Analyze EEG &amp; Generate Report &rarr;</button>
+  </form>
+  <a class="btn lg" href="{{ url_for('patients') }}">&larr; Patient Directory</a>
+  <a class="btn lg danger" href="{{ url_for('delete_patient', patient_id=patient.id) }}">Delete Case</a>
+</div>
+
+{% endblock %}

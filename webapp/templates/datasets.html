@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}SeizeIT2 Cohort Catalog — Epilepsy CDSS{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <div class="hero-badge-pill">
+      <span class="status-dot-pulse"></span>
+      <span>OpenNeuro ds005873</span>
+    </div>
+    <h1 class="page-title">SeizeIT2 Cohort Catalog</h1>
+  </div>
+
+  <div class="row-actions">
+    <a href="{{ url_for('upload') }}" class="btn primary sm">
+      Ingest EEG &rarr;
+    </a>
+  </div>
+</div>
+
+<!-- Participant Cohort Filter Toolbar -->
+{% set local_count = seizeit2|selectattr('local_ready')|list|length %}
+{% set total_count = seizeit2|length %}
+<div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+  <div style="display: flex; gap: 6px; align-items: center;">
+    <button type="button" class="btn sm primary" id="tab-btn-local" onclick="showCohort('local')">
+      Synced ({{ local_count }})
+    </button>
+    <button type="button" class="btn sm" id="tab-btn-all" onclick="showCohort('all')">
+      All ({{ total_count }})
+    </button>
+  </div>
+
+  <div style="max-width: 280px; width: 100%;">
+    <input type="text" id="participant-search" placeholder="Search subject..." onkeyup="filterParticipantsTable()" style="height: 34px; font-size: 12px;">
+  </div>
+</div>
+
+<!-- Participants Table -->
+<div class="table-card" style="margin-bottom: 30px;">
+  <div class="table-wrapper">
+    <table class="report-table" id="participants-table">
+      <thead>
+        <tr>
+          <th>Subject ID</th>
+          <th>Sex</th>
+          <th>Runs</th>
+          <th>Seizures</th>
+          <th>Duration</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in seizeit2 %}
+        <tr class="participant-row" data-local="{{ 'true' if s.local_ready else 'false' }}">
+          <td>
+            <a href="{{ url_for('seizeit2_subject', subject_id=s.subject_id) }}" style="font-weight: 700; font-family: var(--font-mono); color: var(--accent-primary);">
+              {{ s.subject_id }}
+            </a>
+          </td>
+          <td>{{ s.sex }}</td>
+          <td>{{ s.runs_count }} run(s)</td>
+          <td>
+            {% if s.seizure_count > 0 %}
+              <span class="badge badge-level-5">{{ s.seizure_count }} seizure(s)</span>
+            {% else %}
+              <span class="badge tag-chip">0 (background)</span>
+            {% endif %}
+          </td>
+          <td style="font-family: var(--font-mono);">
+            {% if s.monitored_hours > 0 %}{{ '%.1f'|format(s.monitored_hours) }} hrs{% else %}—{% endif %}
+          </td>
+          <td>
+            {% if s.local_ready %}
+              <span class="badge status-approved">Synced</span>
+            {% else %}
+              <span class="badge status-draft">Remote</span>
+            {% endif %}
+          </td>
+          <td>
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <a class="btn sm" href="{{ url_for('seizeit2_subject', subject_id=s.subject_id) }}">Runs</a>
+              {% if s.runs_count > 0 %}
+              <form method="post" action="{{ url_for('register_patient') }}" style="display: inline; margin: 0;">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="case_source" value="seizeit2">
+                <input type="hidden" name="seizeit2_subject" value="{{ s.subject_id }}">
+                <input type="hidden" name="seizeit2_run" value="1">
+                <input type="hidden" name="name" value="{{ s.subject_id }}_Run01">
+                <button class="btn sm primary" type="submit">Analyze</button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+var currentCohortMode = 'local';
+
+function showCohort(mode) {
+  currentCohortMode = mode;
+  var btnLocal = document.getElementById('tab-btn-local');
+  var btnAll = document.getElementById('tab-btn-all');
+
+  if (mode === 'local') {
+    btnLocal.className = 'btn sm primary';
+    btnAll.className = 'btn sm';
+  } else {
+    btnLocal.className = 'btn sm';
+    btnAll.className = 'btn sm primary';
+  }
+  filterParticipantsTable();
+}
+
+function filterParticipantsTable() {
+  var search = document.getElementById('participant-search').value.toLowerCase();
+  var rows = document.querySelectorAll('.participant-row');
+
+  rows.forEach(function(row) {
+    var isLocal = row.getAttribute('data-local') === 'true';
+    var text = row.innerText.toLowerCase();
+    var matchSearch = text.indexOf(search) > -1;
+    var matchTab = (currentCohortMode === 'all') || (currentCohortMode === 'local' && isLocal);
+
+    row.style.display = (matchSearch && matchTab) ? '' : 'none';
+  });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  showCohort('local');
+});
+</script>
+
+{% endblock %}

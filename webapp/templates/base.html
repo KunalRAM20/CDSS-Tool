@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Epilepsy CDSS — Clinical Workstation{% endblock %}</title>
+  
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+  <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.png') }}">
+  
+  <!-- Typography: Inter + JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Workstation Stylesheet -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Hover-Animated Sidebar Rail -->
+    <aside class="sidebar-rail" aria-label="Main Navigation">
+      <div class="sidebar-top">
+        <a href="{{ url_for('index') }}" class="brand-rail-logo" title="Epilepsy CDSS">
+          <div class="brand-icon-box">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          </div>
+          <div class="brand-text-col">
+            <span class="brand-title">Epilepsy CDSS</span>
+            <span class="brand-subtext">Clinical Tool</span>
+          </div>
+        </a>
+
+        <ul class="rail-nav-list">
+          <li>
+            <a href="{{ url_for('index') }}" class="rail-nav-link {% if request.endpoint == 'index' %}active{% endif %}" title="Dashboard">
+              <span class="rail-icon">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+              </span>
+              <span class="rail-label">Dashboard</span>
+            </a>
+          </li>
+          <li>
+            <a href="{{ url_for('upload') }}" class="rail-nav-link {% if request.endpoint in ['register_patient', 'upload'] %}active{% endif %}" title="Ingest EEG">
+              <span class="rail-icon">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+              </span>
+              <span class="rail-label">Ingest &amp; Analyze</span>
+            </a>
+          </li>
+          <li>
+            <a href="{{ url_for('patients') }}" class="rail-nav-link {% if request.endpoint in ['patients', 'predict', 'delete_patient', 'new_case'] %}active{% endif %}" title="Patients">
+              <span class="rail-icon">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+              </span>
+              <span class="rail-label">Patients &amp; Cases</span>
+            </a>
+          </li>
+          <li>
+            <a href="{{ url_for('datasets') }}" class="rail-nav-link {% if request.endpoint in ['datasets', 'seizeit2_subject'] %}active{% endif %}" title="Cohort Catalog">
+              <span class="rail-icon">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>
+              </span>
+              <span class="rail-label">Cohort Data</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+
+      <div class="sidebar-bottom">
+        <div class="sidebar-meta-box">
+          <span class="status-dot-pulse"></span>
+          <span class="sidebar-meta-text">Online &bull; 256Hz</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Area -->
+    <div class="main-wrapper">
+      <header class="top-system-bar">
+        <div class="system-status-indicator">
+          <span class="status-dot-pulse"></span>
+          <span>Epilepsy CDSS &bull; {% if request.endpoint == 'index' %}Dashboard{% elif request.endpoint in ['upload', 'register_patient'] %}Ingest &amp; Analyze{% elif request.endpoint in ['patients', 'new_case', 'delete_patient'] %}Patients{% elif request.endpoint == 'predict' %}Inspection{% elif request.endpoint == 'report' %}Clinical Report{% elif request.endpoint == 'validate' %}Validation{% elif request.endpoint in ['datasets', 'seizeit2_subject'] %}Cohort Data{% else %}Workstation{% endif %}</span>
+        </div>
+
+        <div>
+          <a href="{{ url_for('upload') }}" class="btn primary sm">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            Ingest EEG
+          </a>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <main class="content-container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, msg in messages %}
+              <div class="alert {{ 'danger' if category == 'error' else 'success' }}" style="margin-bottom: 16px;">
+                <span>{{ msg }}</span>
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+</body>
+</html>

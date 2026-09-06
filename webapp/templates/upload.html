@@ -1,0 +1,228 @@
+{% extends "base.html" %}
+{% block title %}Upload &amp; Analyze EEG — Epilepsy CDSS{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <div class="hero-badge-pill">
+      <span class="status-dot-pulse"></span>
+      <span>Signal Ingestion &bull; Calibrated Inference</span>
+    </div>
+    <h1 class="page-title">Ingest EEG Biosignal</h1>
+  </div>
+</div>
+
+<div class="bento-grid">
+  <!-- Option 1: SeizeIT2 Cohort Selection -->
+  <div class="bento-col-6">
+    <div class="bento-card" style="height: 100%;">
+      <div class="bento-card-header">
+        <div>
+          <span class="caption-uppercase">Option 1</span>
+          <h3 style="margin: 2px 0 0 0; font-size: 14.5px; color: var(--text-primary);">SeizeIT2 Cohort Subject</h3>
+        </div>
+        <span class="badge status-approved">OpenNeuro ds005873</span>
+      </div>
+
+      <form method="post" action="{{ url_for('register_patient') }}" class="form">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="case_source" value="seizeit2">
+
+        <div class="form-group">
+          <label for="select-seizeit2-sub">Select Patient</label>
+          <select id="select-seizeit2-sub" name="seizeit2_subject" required onchange="updateRunsForSubject(this.value)">
+            <option value="" disabled selected>-- Choose Patient --</option>
+            {% for sub in seizeit2 %}
+              <option value="{{ sub.subject_id }}">
+                {{ sub.subject_id }} — {{ sub.sex }} ({{ sub.seizure_count }} seizures, {{ sub.runs_count }} runs)
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="grid2" style="gap: 10px;">
+          <div class="form-group">
+            <label for="select-run">Monitoring Run</label>
+            <select id="select-run" name="seizeit2_run">
+              <option value="1">Run 01</option>
+              <option value="2">Run 02</option>
+              <option value="3">Run 03</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="custom-name">Case Name (Optional)</label>
+            <input type="text" id="custom-name" name="name" placeholder="Defaults to Subject ID">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="clinical-notes-sub">Physician Notes (Optional)</label>
+          <textarea id="clinical-notes-sub" name="clinical_notes" rows="2" placeholder="e.g. Inpatient video-EEG notes"></textarea>
+        </div>
+
+        <div style="margin-top: 8px;">
+          <button class="btn primary lg" style="width: 100%;" type="submit">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 11 12 14 22 4"></polyline>
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+            </svg>
+            Load &amp; Analyze EEG &rarr;
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Option 2: Custom EEG File Upload -->
+  <div class="bento-col-6">
+    <div class="bento-card" style="height: 100%;">
+      <div class="bento-card-header">
+        <div>
+          <span class="caption-uppercase">Option 2</span>
+          <h3 style="margin: 2px 0 0 0; font-size: 14.5px; color: var(--text-primary);">Upload Custom EEG File</h3>
+        </div>
+        <span class="tag-chip">.edf / .bdf / .csv / .txt / .npy</span>
+      </div>
+
+      <form method="post" action="{{ url_for('register_patient') }}" enctype="multipart/form-data" class="form" id="eeg-upload-form">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="case_source" value="manual">
+
+        <div class="grid2" style="gap: 10px;">
+          <div class="form-group">
+            <label for="input-name">Patient Name / ID</label>
+            <input type="text" id="input-name" name="name" placeholder="e.g. Patient-101" required oninput="suggestSexFromName(this.value)">
+          </div>
+          <div class="form-group">
+            <label for="input-sex">Sex</label>
+            <select id="input-sex" name="sex">
+              <option value="Male" selected>Male</option>
+              <option value="Female">Female</option>
+              <option value="Unspecified">Unspecified</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid2" style="gap: 10px;">
+          <div class="form-group">
+            <label for="input-age">Age</label>
+            <input type="number" id="input-age" name="age" min="1" max="120" placeholder="e.g. 35">
+          </div>
+          <div class="form-group">
+            <label for="input-rate">Sampling Rate (Hz)</label>
+            <input type="number" id="input-rate" step="0.01" name="eeg_sampling_rate" placeholder="256.0">
+          </div>
+        </div>
+
+        <!-- Dropzone -->
+        <div class="form-group">
+          <label>EEG File</label>
+          <div class="upload-dropzone" onclick="document.getElementById('input-file').click()">
+            <div class="upload-dropzone-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+            </div>
+            <div style="font-weight: 600; font-size: 13px; color: var(--text-primary);" id="file-chosen-text">
+              Click to select EEG file
+            </div>
+            <div class="caption" style="margin-top: 2px;">Supported: .edf, .bdf, .csv, .txt, .npy</div>
+          </div>
+          <input type="file" id="input-file" name="eeg_file" accept=".edf,.bdf,.csv,.txt,.npy" required style="display: none;" onchange="handleFileSelected(this)">
+        </div>
+
+        <div class="form-group">
+          <label for="input-channel">Channel Name (Optional)</label>
+          <input type="text" id="input-channel" name="eeg_channel_names" placeholder="e.g. EEG 1">
+        </div>
+
+        <div style="margin-top: 8px;">
+          <button class="btn primary lg" style="width: 100%;" type="submit">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 11 12 14 22 4"></polyline>
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+            </svg>
+            Upload &amp; Analyze &rarr;
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+var SEIZEIT2_DATA = {
+  {% for sub in seizeit2 %}
+    "{{ sub.subject_id }}": {{ sub.runs_list|tojson }},
+  {% endfor %}
+};
+
+var FEMALE_NAMES = new Set([
+  "komal", "priya", "pooja", "puja", "neha", "anjali", "sneha", "ritu",
+  "sunita", "anita", "sita", "geeta", "gita", "rekha", "kavita", "shweta",
+  "deepika", "divya", "meena", "mina", "radha", "aarti", "arti", "simran",
+  "tanvi", "rashmi", "swati", "jyoti", "monika", "sonia", "sonal", "payal",
+  "preeti", "priti", "sakshi", "muskan", "nisha", "dimple", "shreya", "khushi",
+  "pallavi", "sapna", "sapana", "riya", "diya", "tanu", "tanya", "vandana",
+  "mary", "sarah", "emma", "lisa", "anna", "emily", "maria", "jessica", "ashley"
+]);
+
+var MALE_NAMES = new Set([
+  "karan", "rahul", "amit", "rohit", "rohan", "vikas", "vikram", "raj", "rajesh",
+  "suresh", "ajay", "vijay", "deepak", "manoj", "sanjay", "anil", "sunil",
+  "ashok", "alok", "pankaj", "rakesh", "vinod", "mukesh", "dinesh", "mahesh",
+  "abhishek", "gaurav", "mohit", "ankit", "ayush", "varun", "kunal", "prateek",
+  "harsh", "aman", "arun", "nitin", "sachin", "sourabh", "saurabh", "rishabh",
+  "john", "david", "michael", "james", "robert", "william", "joseph", "charles"
+]);
+
+function suggestSexFromName(name) {
+  if (!name) return;
+  var cleaned = name.replace(/[^a-zA-Z\s]/g, "").trim().toLowerCase();
+  var first = cleaned.split(/\s+/)[0] || "";
+  var selectEl = document.getElementById("input-sex");
+  if (!selectEl || !first) return;
+
+  if (FEMALE_NAMES.has(first)) {
+    selectEl.value = "Female";
+  } else if (MALE_NAMES.has(first)) {
+    selectEl.value = "Male";
+  } else if (first.endsWith("a") || first.endsWith("i") || first.endsWith("ee") || first.endsWith("ya") || first.endsWith("ti") || first.endsWith("ni") || first.endsWith("ka")) {
+    if (!["krishna", "rama", "shiva", "brahma", "indra", "surya", "rana", "aditya", "arya", "shaurya"].includes(first)) {
+      selectEl.value = "Female";
+    }
+  }
+}
+
+function handleFileSelected(input) {
+  var textEl = document.getElementById("file-chosen-text");
+  if (input.files && input.files[0]) {
+    textEl.innerHTML = "Selected: <strong>" + input.files[0].name + "</strong> (" + (input.files[0].size / 1024).toFixed(1) + " KB)";
+  }
+}
+
+function updateRunsForSubject(subjectId) {
+  var runSelect = document.getElementById("select-run");
+  if (!runSelect) return;
+  runSelect.innerHTML = "";
+  var runs = SEIZEIT2_DATA[subjectId] || [];
+  if (runs.length === 0) {
+    var opt = document.createElement("option");
+    opt.value = "1";
+    opt.textContent = "Run 01";
+    runSelect.appendChild(opt);
+    return;
+  }
+  runs.forEach(function(r) {
+    var opt = document.createElement("option");
+    opt.value = r.run;
+    var szLabel = r.seizure_count > 0 ? " (" + r.seizure_count + " seizures)" : " (background)";
+    opt.textContent = (r.run_label || "Run " + r.run) + szLabel;
+    runSelect.appendChild(opt);
+  });
+}
+</script>
+
+{% endblock %}

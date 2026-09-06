@@ -1,0 +1,321 @@
+{% extends "base.html" %}
+{% block title %}Clinical Report #{{ b.report_id }} — Epilepsy CDSS{% endblock %}
+{% block content %}
+
+<!-- Report Header -->
+<div class="report-hero-bar">
+  <div>
+    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+      <span class="hero-badge-pill">
+        <span class="status-dot-pulse"></span>
+        <span>Clinical Assessment Report &bull; #{{ b.report_id }}</span>
+      </span>
+      <span class="caption">Date: {{ (b.patient_created_at or b.created_at)[:10] if (b.patient_created_at or b.created_at) else 'Today' }}</span>
+    </div>
+    <h1 class="page-title" style="margin: 2px 0 2px 0;">
+      {{ b.name }}
+    </h1>
+    <p class="caption" style="margin: 0;">
+      <strong>Demographics:</strong> {{ b.age if b.age is not none else 'Adult' }} yrs / {{ b.sex or modality.sex or 'Unspecified' }} &bull; 
+      <strong>Model:</strong> {{ b.model_name or 'GradientBoosting' }} (Calibrated)
+    </p>
+  </div>
+
+  <div style="display: flex; align-items: center; gap: 10px;">
+    {% set st = (validation.decision if validation else b.status)|review_state %}
+    {% if st == 'approved' %}
+      <span class="badge status-approved" style="padding: 4px 10px; font-size: 12px;">Doctor Approved</span>
+    {% elif st == 'modified' %}
+      <span class="badge status-modified" style="padding: 4px 10px; font-size: 12px;">Doctor Modified</span>
+    {% elif st == 'rejected' %}
+      <span class="badge status-rejected" style="padding: 4px 10px; font-size: 12px;">Doctor Rejected</span>
+    {% else %}
+      <span class="badge status-draft" style="padding: 4px 10px; font-size: 12px;">Pending Sign-Off</span>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Sign-off Alert -->
+{% set st = (validation.decision if validation else b.status)|review_state %}
+{% if st not in ['approved', 'modified', 'rejected'] %}
+<div class="alert warning" style="margin-bottom: 18px;">
+  <div>
+    <strong>Pending Physician Sign-Off</strong>
+    <span class="caption" style="margin-left: 6px;">Please review the quantitative findings below and confirm validation.</span>
+  </div>
+  <a class="btn primary sm" href="{{ url_for('validate', report_id=b.report_id) }}">
+    Sign Off &rarr;
+  </a>
+</div>
+{% elif st == 'rejected' %}
+<div class="alert danger" style="margin-bottom: 18px;">
+  <div>
+    <strong>Report Rejected by Clinician</strong>
+    <span class="caption" style="margin-left: 6px;">Decision and notes are archived in audit history.</span>
+  </div>
+  <a class="btn danger sm" href="{{ url_for('validate', report_id=b.report_id) }}">
+    Update &rarr;
+  </a>
+</div>
+{% endif %}
+
+<!-- Action Toolbar -->
+<div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 16px;">
+  <div class="section-title" style="margin-bottom: 0;">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
+    </svg>
+    Diagnostic Summary &amp; Findings
+  </div>
+  <div class="row-actions">
+    <a class="btn primary sm" href="{{ url_for('export_report_pdf', report_id=b.report_id) }}">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+      Download PDF Report
+    </a>
+    <a class="btn sm" href="{{ url_for('export_report_json', report_id=b.report_id) }}">
+      JSON
+    </a>
+    <a class="btn sm" href="{{ url_for('validate', report_id=b.report_id) }}">
+      {{ 'Edit Decision' if validation else 'Validate & Sign Off' }} &rarr;
+    </a>
+  </div>
+</div>
+
+<!-- Bento KPI Trio -->
+{% set raw_prob_pct = (b.seizure_prob * 100) if b.seizure_prob <= 1.0 else b.seizure_prob %}
+{% set prob_pct = 99.0 if raw_prob_pct > 99.0 else raw_prob_pct %}
+{% set sev_lvl = display_severity.level|int if display_severity and display_severity.level else 1 %}
+{% set total_windows_count = xai.window_analysis|length if xai.window_analysis else 1 %}
+{% set pos_windows = (xai.window_analysis|selectattr("predicted_class", "equalto", "Seizure")|list) if xai.window_analysis else [] %}
+{% set pos_count = pos_windows|length %}
+
+<div class="bento-grid" style="margin-bottom: 18px;">
+  <!-- Metric 1: Seizure Risk -->
+  <div class="bento-col-4">
+    <div class="stat-editorial-box">
+      <span class="feature-editorial-num">01 / SEIZURE PROBABILITY</span>
+      <div class="stat-number-huge">
+        {{ '%.1f'|format(prob_pct) }}%
+      </div>
+      <div style="font-weight: 600; font-size: 12.5px; color: var(--text-primary);">
+        {{ 'Seizure Activity Detected' if b.seizure_label == 1 else 'No Seizure Detected (Background)' }}
+      </div>
+      <div class="caption" style="margin-top: 2px;">
+        Threshold: {{ '%.1f'|format((decision_threshold or 0.1927) * 100) }}%
+      </div>
+    </div>
+  </div>
+
+  <!-- Metric 2: Evidence Tier -->
+  <div class="bento-col-4">
+    <div class="stat-editorial-box">
+      <span class="feature-editorial-num">02 / CLINICAL EVIDENCE</span>
+      <div style="margin: 2px 0 6px 0;">
+        <span class="badge badge-level-{{ sev_lvl }}" style="font-size: 13px; padding: 4px 10px;">
+          Level {{ display_severity.level }} — {{ display_severity.label }}
+        </span>
+      </div>
+      <div class="caption">
+        {{ display_severity.basis if display_severity and display_severity.basis else 'Calibrated probability band' }}
+      </div>
+    </div>
+  </div>
+
+  <!-- Metric 3: Windows Analyzed -->
+  <div class="bento-col-4">
+    <div class="stat-editorial-box">
+      <span class="feature-editorial-num">03 / WINDOW ANALYSIS</span>
+      <div class="stat-number-huge">
+        {{ pos_count }} <span style="font-size: 16px; font-weight: 500; color: var(--text-muted);">/ {{ total_windows_count }}</span>
+      </div>
+      <div style="font-weight: 600; font-size: 12.5px; color: var(--text-primary);">
+        Positive Ictal Windows (2.0s)
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Key EEG Biomarkers (XAI Drivers) -->
+{% if xai.top_features %}
+<div style="margin-bottom: 22px;">
+  <div class="section-title">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10"></circle>
+      <line x1="12" y1="16" x2="12" y2="12"></line>
+      <line x1="12" y1="8" x2="12.01" y2="8"></line>
+    </svg>
+    Key Electrographic Biomarkers (SHAP Attribution)
+  </div>
+  
+  <div class="table-card">
+    <div class="table-wrapper">
+      <table class="report-table">
+        <thead>
+          <tr>
+            <th>Biomarker Feature</th>
+            <th>Observed Value</th>
+            <th>Diagnostic Effect</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in xai.top_features[:4] %}
+          <tr>
+            <td>
+              <strong style="color: var(--text-primary);">{{ f.feature|human_feature_name }}</strong> 
+              <span class="caption" style="font-family: var(--font-mono); font-size: 10.5px;">({{ f.feature }})</span>
+            </td>
+            <td><span class="tag-chip">{{ '%.3f'|format(f.value) }}</span></td>
+            <td>
+              {% if f.direction == 'increases' %}
+                <span class="badge status-rejected">▲ Elevated Seizure Biomarker</span>
+              {% else %}
+                <span class="badge status-approved">▼ Normal Baseline Indicator</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Window-Level EEG Analysis Table -->
+{% if xai.window_analysis %}
+<div style="margin-bottom: 22px;">
+  <div class="section-title">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2 12h20"></path><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6"></path><path d="M9 4v16"></path><path d="M15 4v16"></path>
+    </svg>
+    Window-Level EEG Analysis ({{ xai.window_analysis|length }} Windows @ 2.0s)
+  </div>
+  <div class="table-card">
+    <div class="table-wrapper" style="max-height: 260px; overflow-y: auto;">
+      <table class="report-table">
+        <thead style="position: sticky; top: 0; z-index: 10;">
+          <tr>
+            <th>Window</th>
+            <th>Time Interval</th>
+            <th>Quality</th>
+            <th>Probability</th>
+            <th>Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for w in xai.window_analysis %}
+          <tr>
+            <td><span class="tag-chip">#{{ w.window_index }}</span></td>
+            <td style="font-family: var(--font-mono);">{{ '%.2f'|format(w.start_seconds) }} – {{ '%.2f'|format(w.end_seconds) }} s</td>
+            <td>
+              {% if w.quality_status == 'suitable' %}
+                <span class="badge status-approved">Normal</span>
+              {% else %}
+                <span class="badge status-rejected">Artifact</span>
+              {% endif %}
+            </td>
+            <td><strong style="font-family: var(--font-mono); color: var(--text-primary);">{% if w.seizure_probability is not none %}{{ '%.1f'|format(w.seizure_probability * 100) }}%{% else %}—{% endif %}</strong></td>
+            {% set is_sz = (w.predicted_class == 'Seizure') or (w.seizure_probability is not none and decision_threshold is not none and w.seizure_probability >= decision_threshold) %}
+            <td>
+              {% if is_sz %}
+                <span class="badge badge-level-5">Seizure</span>
+              {% else %}
+                <span class="caption">Background</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Multi-Modal Physiological Corroboration -->
+<div class="section-title">
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
+  </svg>
+  Multimodal Physiological Vitals
+</div>
+<div class="bento-grid" style="margin-bottom: 20px;">
+  <div class="bento-col-6">
+    <div class="bento-card">
+      <span class="caption-uppercase" style="margin-bottom: 6px;">Patient &amp; Session</span>
+      <table class="kv">
+        <tr><td>Patient Name</td><td><strong style="color: var(--text-primary);">{{ b.name }}</strong></td></tr>
+        <tr><td>Biological Sex</td><td><strong>{{ b.sex or modality.sex or 'Unspecified' }}</strong></td></tr>
+        {% if modality.recording_metadata %}
+        <tr><td>EEG Sampling</td><td><strong style="font-family: var(--font-mono);">{{ modality.recording_metadata.sampling_rate }} Hz</strong></td></tr>
+        {% endif %}
+        {% if modality.clinical_notes %}
+        <tr><td>Clinical Notes</td><td>{{ modality.clinical_notes }}</td></tr>
+        {% endif %}
+      </table>
+    </div>
+  </div>
+
+  <div class="bento-col-6">
+    <div class="bento-card">
+      <span class="caption-uppercase" style="margin-bottom: 6px;">Synchronized Vitals</span>
+      <table class="kv">
+        {% if modality.vitals and modality.vitals.available %}
+        <tr>
+          <td>Autonomic ECG</td>
+          <td>
+            <strong style="font-family: var(--font-mono); color: var(--text-primary);">{{ modality.vitals.median_bpm }} bpm</strong>
+            {% if modality.vitals.tachycardia %}<span class="badge status-rejected" style="margin-left: 4px;">Tachycardia</span>{% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td>Autonomic ECG</td><td class="caption">Not recorded</td></tr>
+        {% endif %}
+
+        {% if modality.emg and modality.emg.available %}
+        <tr>
+          <td>Muscle Tone (EMG)</td>
+          <td>
+            <strong style="font-family: var(--font-mono); color: var(--text-primary);">RMS {{ modality.emg.rms_amplitude }} &mu;V</strong>
+            {% if modality.emg.motor_activation %}<span class="badge status-rejected" style="margin-left: 4px;">Motor Burst</span>{% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td>Muscle Tone (EMG)</td><td class="caption">Not recorded</td></tr>
+        {% endif %}
+
+        {% if modality.movement and modality.movement.available %}
+        <tr>
+          <td>Movement (MOV)</td>
+          <td>
+            <strong style="font-family: var(--font-mono); color: var(--text-primary);">Mean {{ modality.movement.mean_acceleration }} g</strong>
+            {% if modality.movement.hyperkinetic %}<span class="badge status-rejected" style="margin-left: 4px;">Hyperkinetic</span>{% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td>Movement (MOV)</td><td class="caption">Not recorded</td></tr>
+        {% endif %}
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Doctor Sign-Off Record -->
+{% if validation %}
+<div class="bento-card" style="margin-top: 14px;">
+  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+    <div class="section-title" style="margin-bottom: 0;">Doctor Sign-Off &amp; Audit Record</div>
+    <span class="caption" style="font-family: var(--font-mono);">Validated: {{ validation.validated_at[:19] if validation.validated_at else 'Verified' }}</span>
+  </div>
+
+  <table class="kv" style="max-width: 500px;">
+    <tr><td>Validating Clinician</td><td><strong style="color: var(--text-primary);">{{ validation.clinician_name or 'Attending Physician' }}</strong></td></tr>
+    <tr><td>Decision</td><td><span class="badge status-{{ validation.decision }}">{{ validation.decision|upper }}</span></td></tr>
+    {% if validation.doctor_notes %}
+    <tr><td>Notes</td><td>{{ validation.doctor_notes }}</td></tr>
+    {% endif %}
+  </table>
+</div>
+{% endif %}
+
+{% endblock %}

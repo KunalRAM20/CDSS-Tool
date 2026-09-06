@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Patient Directory — Epilepsy CDSS{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <div class="hero-badge-pill">
+      <span class="status-dot-pulse"></span>
+      <span>Patient Registry</span>
+    </div>
+    <h1 class="page-title">Patient Directory &amp; Cases</h1>
+  </div>
+  <a class="btn primary lg" href="{{ url_for('register_patient') }}">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="12" y1="5" x2="12" y2="19"></line>
+      <line x1="5" y1="12" x2="19" y2="12"></line>
+    </svg>
+    Upload New Case
+  </a>
+</div>
+
+<!-- Search Bar -->
+<div style="margin-bottom: 16px;">
+  <input type="text" id="patient-search" placeholder="Search by patient name, ID, or demographics..." onkeyup="filterPatients()" style="height: 38px; font-size: 13px;">
+</div>
+
+{% if patients %}
+<div class="table-card" style="margin-bottom: 30px;">
+  <div class="table-wrapper">
+    <table class="report-table" id="patients-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Patient Name</th>
+          <th>Demographics</th>
+          <th>Doctor</th>
+          <th>Status</th>
+          <th>Date</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in patients %}
+        <tr class="patient-row">
+          <td><span class="tag-chip">#P-{{ p.id }}</span></td>
+          <td><strong style="color: var(--text-primary);">{{ p.name }}</strong></td>
+          <td>
+            <span class="tag-chip">{{ p.age if p.age is not none else 'Adult' }} yrs</span>
+            <span class="tag-chip">{{ p.sex or 'Unspecified' }}</span>
+          </td>
+          <td>
+            {% if p.latest_doctor_name %}
+              <strong>{{ p.latest_doctor_name }}</strong>
+            {% else %}
+              <span class="caption">—</span>
+            {% endif %}
+          </td>
+          <td>
+            {% set st = (p.latest_decision if p.latest_decision else p.report_status)|review_state %}
+            {% if st == 'approved' %}
+              <span class="badge status-approved">Approved</span>
+            {% elif st == 'modified' %}
+              <span class="badge status-modified">Modified</span>
+            {% elif st == 'rejected' %}
+              <span class="badge status-rejected">Rejected</span>
+            {% else %}
+              <span class="badge status-draft">Draft</span>
+            {% endif %}
+          </td>
+          <td><span class="caption" style="font-family: var(--font-mono);">{{ p.created_at[:10] if p.created_at else 'Recent' }}</span></td>
+          <td>
+            <div style="display: flex; align-items: center; gap: 6px;">
+              {% if p.report_id %}
+                <a class="btn sm primary" href="{{ url_for('report', report_id=p.report_id) }}">View Report</a>
+              {% else %}
+                <a class="btn sm primary" href="{{ url_for('predict', patient_id=p.id) }}">Inspect</a>
+              {% endif %}
+              
+              <a class="btn sm danger" href="{{ url_for('delete_patient', patient_id=p.id) }}" title="Delete">
+                Delete
+              </a>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="bento-card" style="text-align: center; padding: 36px 16px;">
+  <p class="caption" style="margin-bottom: 12px;">No patient records registered.</p>
+  <a class="btn primary sm" href="{{ url_for('register_patient') }}">Upload First EEG Recording &rarr;</a>
+</div>
+{% endif %}
+
+<script>
+function filterPatients() {
+  var input = document.getElementById("patient-search");
+  var filter = input.value.toLowerCase();
+  var rows = document.querySelectorAll(".patient-row");
+  
+  rows.forEach(function(row) {
+    var text = row.innerText.toLowerCase();
+    row.style.display = text.indexOf(filter) > -1 ? "" : "none";
+  });
+}
+</script>
+
+{% endblock %}
