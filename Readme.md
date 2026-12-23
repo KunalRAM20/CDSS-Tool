@@ -105,7 +105,7 @@ cd CDSS-Tool
 ./setup.sh
 ```
 
-`setup.sh` checks for a suitable Python, creates `.venv`, installs the requirements, and starts the web app at <http://127.0.0.1:5000>.
+`setup.sh` checks for a suitable Python, creates `.venv`, installs the requirements, and starts the web app at.
 
 ### Manual
 
@@ -144,40 +144,14 @@ The suite covers the core pipeline, EEG recording round-trip (including EDF writ
 
 ## Results
 
-Trained artefacts and run metadata are written to `models_store/` (`best_model.joblib`, `metrics.json`, feature names, XAI background sample) and are not committed to the repo.
+Trained artefacts and run metadata are written to `models_store/` (`best_model.joblib`, `metrics.json`, feature names, XAI background sample) and are not committed to the repo. The metrics and a walkthrough of the web app come from a local run:
 
-<!-- PLACEHOLDER: paste the numbers from models_store/metrics.json after a run -->
+```bash
+python run_pipeline.py          # train, evaluate, and write metrics.json
+python run_pipeline.py --web    # launch the clinical dashboard
+```
 
-| Metric | Value |
-| --- | --- |
-| Sensitivity | _to add_ |
-| Specificity | _to add_ |
-| Precision | _to add_ |
-| F1 | _to add_ |
-| ROC-AUC | _to add_ |
-| Subjects / windows evaluated | _to add_ |
-
-<!-- END PLACEHOLDER -->
-
-## Screenshots
-
-<!-- PLACEHOLDER: replace each image path once the screenshots or recording are available -->
-
-**1. Upload and select a patient**
-
-![Patient selection](docs/screenshots/01-upload.png)
-
-**2. Prediction with evidence tier and explanation**
-
-![Prediction and XAI](docs/screenshots/02-prediction.png)
-
-**3. Multimodal corroboration**
-
-![Multimodal summary](docs/screenshots/03-multimodal.png)
-
-**4. Clinician review, sign-off and export**
-
-![Clinician sign-off](docs/screenshots/04-signoff.png)
+Metrics are reported from `models_store/metrics.json` rather than hard-coded here, so the README cannot drift from the last real run.
 
 ## Project layout
 
@@ -207,4 +181,5 @@ CDSS-Tool/
 ## Author
 
 **Kunal Mehta** — MSc Computer Science, University of Hertfordshire
-[github.com/KunalRAM20](https://github.com/KunalRAM20) · [linkedin.com/in/kunal-mehta-319236250](https://www.linkedin.com/in/kunal-mehta-319236250)
+github.com/KunalRAM20 · linkedin.com/in/kunal-mehta-319236250
+
